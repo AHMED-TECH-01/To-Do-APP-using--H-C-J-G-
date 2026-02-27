@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --surface2: #1a1a26;
+            --border: rgba(255,255,255,0.07);
+            --accent: #7c6af7;
+            --accent2: #f76a8a;
+            --accent3: #6af7c8;
+            --text: #e8e8f0;
+            --muted: #5a5a7a;
+            --done-color: #3a3a52;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+            animation: floatOrb 8s ease-in-out infinite;
+        }
+
+        .orb1 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(124,106,247,0.15), transparent 70%); top: -100px; left: -100px; }
+        .orb2 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(247,106,138,0.12), transparent 70%); bottom: -50px; right: -50px; animation-delay: -4s; }
+        .orb3 { width: 200px; height: 200px; background: radial-gradient(circle, rgba(106,247,200,0.1), transparent 70%); top: 50%; left: 50%; transform: translate(-50%, -50%); animation-delay: -2s; }
+
+        @keyframes floatOrb {
+            0%, 100% { transform: translate(0, 0); }
+            33% { transform: translate(20px, -20px); }
+            66% { transform: translate(-15px, 15px); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 520px;
+            max-width: 95vw;
+            opacity: 0;
+            padding: 20px 0;
+        }
+
+        .header { margin-bottom: 32px; }
+
+        .header-tag {
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-tag::before {
+            content: '';
+            display: inline-block;
+            width: 20px; height: 2px;
+            background: var(--accent);
+        }
+
+        .title {
+            font-family: 'Syne', sans-serif;
+            font-size: 52px;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(135deg, #fff 30%, var(--accent) 70%, var(--accent2) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -2px;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 8px;
+            min-height: 20px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 24px;
+            padding: 16px 20px;
+            background: var(--surface);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            align-items: center;
+        }
+
+        .stat { display: flex; flex-direction: column; gap: 2px; }
+
+        .stat-num {
+            font-family: 'Syne', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat:nth-child(2) .stat-num { color: var(--accent3); }
+        .stat:nth-child(3) .stat-num { color: var(--accent2); }
+
+        .progress-wrap {
+            height: 3px;
+            background: var(--surface2);
+            border-radius: 2px;
+            margin-left: auto;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent3));
+            border-radius: 2px;
+            width: 0%;
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .form-wrap {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .form-wrap:focus-within {
+            border-color: rgba(124,106,247,0.4);
+            box-shadow: 0 0 0 3px rgba(124,106,247,0.08);
+        }
+
+        .input-row { display: flex; gap: 10px; }
+
+        input[type="text"] {
+            flex: 1;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-family: 'DM Mono', monospace;
+            font-size: 14px;
+            color: var(--text);
+            outline: none;
+            transition: all 0.25s;
+        }
+
+        input[type="text"]::placeholder { color: var(--muted); }
+
+        input[type="text"]:focus {
+            border-color: rgba(124,106,247,0.5);
+            background: #1d1d2e;
+        }
+
+        .add-btn {
+            padding: 12px 22px;
+            background: linear-gradient(135deg, var(--accent), #9b8ffa);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .add-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: white;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .add-btn:hover::before { opacity: 0.1; }
+        .add-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,106,247,0.35); }
+        .add-btn:active { transform: translateY(0); }
+
+        .tasks-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 0 4px;
+        }
+
+        .tasks-label {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .tasks-count { font-size: 11px; color: var(--muted); }
+
+        #task-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 60px;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: border-color 0.3s, background 0.3s, transform 0.2s;
+        }
+
+        .task-item:hover {
+            border-color: rgba(124,106,247,0.25);
+            background: var(--surface2);
+            transform: translateX(3px);
+        }
+
+        .task-item.done-item { opacity: 0.5; }
+
+        .toggle-btn {
+            width: 22px; height: 22px;
+            flex-shrink: 0;
+            border-radius: 6px;
+            border: 2px solid var(--muted);
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s;
+            color: transparent;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .toggle-btn:hover {
+            border-color: var(--accent3);
+            background: rgba(106,247,200,0.1);
+            color: var(--accent3);
+        }
+
+        .done-item .toggle-btn {
+            background: var(--accent3);
+            border-color: var(--accent3);
+            color: #0a0a0f;
+        }
+
+        .task-text {
+            flex: 1;
+            font-size: 14px;
+            line-height: 1.4;
+            transition: all 0.3s;
+            word-break: break-word;
+        }
+
+        .done-item .task-text {
+            text-decoration: line-through;
+            color: var(--done-color);
+        }
+
+        .delete-btn {
+            width: 28px; height: 28px;
+            flex-shrink: 0;
+            border-radius: 7px;
+            background: transparent;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.25s;
+            color: var(--muted);
+        }
+
+        .delete-btn:hover {
+            background: rgba(247,106,138,0.15);
+            border-color: rgba(247,106,138,0.3);
+            color: var(--accent2);
+        }
+
+        .empty {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--muted);
+        }
+
+        .empty-icon { font-size: 40px; margin-bottom: 16px; display: block; }
+        .empty-text { font-size: 13px; line-height: 1.6; }
+
+        @keyframes slideInTask {
+            from { opacity: 0; transform: translateY(-12px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes flashBorder {
+            0%   { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,106,247,0.3); }
+            100% { border-color: var(--border); box-shadow: none; }
+        }
+
+        .task-item.new-task {
+            animation: slideInTask 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both,
+                       flashBorder 1.5s ease 0.4s forwards;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-orb orb1"></div>
+    <div class="bg-orb orb2"></div>
+    <div class="bg-orb orb3"></div>
+
+    <div class="container" id="app">
+        <div class="header">
+            <div class="header-tag">productivity tool</div>
+            <h1 class="title">TaskFlow</h1>
+            <p class="subtitle" id="typewriter"></p>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat">
+                <span class="stat-num" id="stat-total">0</span>
+                <span class="stat-label">Total</span>
+            </div>
+            <div class="stat">
+                <span class="stat-num" id="stat-done">0</span>
+                <span class="stat-label">Done</span>
+            </div>
+            <div class="stat">
+                <span class="stat-num" id="stat-pending">0</span>
+                <span class="stat-label">Pending</span>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+        </div>
+
+        <div class="form-wrap">
+            <div class="input-row">
+                <input type="text" id="task-input" placeholder="What needs to be done?" autocomplete="off">
+                <button class="add-btn" id="add-btn">+ Add</button>
+            </div>
+        </div>
+
+        <div class="tasks-header">
+            <span class="tasks-label">Tasks</span>
+            <span class="tasks-count" id="tasks-remaining">0 remaining</span>
+        </div>
+
+        <ul id="task-list"></ul>
+    </div>
+
+    <script>
+     
+        let tasks = JSON.parse(localStorage.getItem('taskflow-tasks') || '[]');
+
+        function save() {
+            localStorage.setItem('taskflow-tasks', JSON.stringify(tasks));
+        }
+
+        function render(animateNew = false) {
+            const list = document.getElementById('task-list');
+            const total = tasks.length;
+            const done = tasks.filter(t => t.done).length;
+            const pending = total - done;
+            const progress = total > 0 ? Math.round((done / total) * 100) : 0;
+
+            
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-done').textContent = done;
+            document.getElementById('stat-pending').textContent = pending;
+            document.getElementById('progress-bar').style.width = progress + '%';
+            document.getElementById('tasks-remaining').textContent = pending + ' remaining';
+
+           
+            if (tasks.length === 0) {
+                list.innerHTML = `
+                    <div class="empty">
+                        <span class="empty-icon">✦</span>
+                        <p class="empty-text">No tasks yet.<br>Add something above to get started.</p>
+                    </div>`;
+                return;
+            }
+
+            list.innerHTML = tasks.map((task, i) => `
+                <li class="task-item ${task.done ? 'done-item' : ''} ${animateNew && i === 0 ? 'new-task' : ''}"
+                    data-id="${task.id}">
+                    <button class="toggle-btn" onclick="toggleTask('${task.id}')" title="Toggle done">✓</button>
+                    <span class="task-text">${escapeHtml(task.text)}</span>
+                    <button class="delete-btn" onclick="deleteTask('${task.id}')" title="Delete">✕</button>
+                </li>
+            `).join('');
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        // ─── Actions ─────────────────────────────────────────────────────
+        function addTask() {
+            const input = document.getElementById('task-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            tasks.unshift({ id: Date.now().toString(), text, done: false });
+            save();
+            render(true);
+            input.value = '';
+            input.focus();
+        }
+
+        function toggleTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+
+            const li = document.querySelector(`[data-id="${id}"]`);
+            gsap.to(li, {
+                scale: 0.97, duration: 0.1, yoyo: true, repeat: 1,
+                ease: "power2.inOut",
+                onComplete: () => {
+                    task.done = !task.done;
+                    save();
+                    render();
+                }
+            });
+        }
+
+        function deleteTask(id) {
+            const li = document.querySelector(`[data-id="${id}"]`);
+            gsap.to(li, {
+                x: 30, opacity: 0, height: 0,
+                marginBottom: 0, padding: 0,
+                duration: 0.35, ease: "power2.in",
+                onComplete: () => {
+                    tasks = tasks.filter(t => t.id !== id);
+                    save();
+                    render();
+                }
+            });
+        }
+
+        // ─── Event Listeners ─────────────────────────────────────────────
+        document.getElementById('add-btn').addEventListener('click', addTask);
+
+        document.getElementById('task-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') addTask();
+        });
+
+        // Add button GSAP
+        const addBtn = document.getElementById('add-btn');
+        addBtn.addEventListener('mouseenter', () => gsap.to(addBtn, { scale: 1.03, duration: 0.2, ease: "power2.out" }));
+        addBtn.addEventListener('mouseleave', () => gsap.to(addBtn, { scale: 1, duration: 0.2, ease: "power2.out" }));
+        addBtn.addEventListener('click', () => gsap.fromTo(addBtn, { scale: 0.93 }, { scale: 1, duration: 0.4, ease: "elastic.out(1, 0.4)" }));
+
+        // ─── GSAP Entrance ───────────────────────────────────────────────
+        gsap.to("#app",        { opacity: 1, duration: 0.8, ease: "power3.out" });
+        gsap.from(".header",   { y: -30, opacity: 0, duration: 0.9, delay: 0.1, ease: "power3.out" });
+        gsap.from("#stats",    { y: 20,  opacity: 0, duration: 0.7, delay: 0.3, ease: "power3.out" });
+        gsap.from(".form-wrap",{ y: 20,  opacity: 0, duration: 0.7, delay: 0.4, ease: "power3.out" });
+        gsap.from(".tasks-header", { y: 15, opacity: 0, duration: 0.6, delay: 0.5, ease: "power3.out" });
+
+        // ─── Typewriter ──────────────────────────────────────────────────
+        const phrases = [
+            "Get things done, one task at a time.",
+            "Stay focused. Stay productive.",
+            "Your tasks, beautifully organized.",
+        ];
+        let phraseIdx = 0, charIdx = 0, deleting = false;
+        const twEl = document.getElementById('typewriter');
+
+        function type() {
+            const phrase = phrases[phraseIdx];
+            if (!deleting) {
+                twEl.textContent = phrase.slice(0, charIdx + 1);
+                charIdx++;
+                if (charIdx === phrase.length) { deleting = true; setTimeout(type, 2000); return; }
+            } else {
+                twEl.textContent = phrase.slice(0, charIdx - 1);
+                charIdx--;
+                if (charIdx === 0) { deleting = false; phraseIdx = (phraseIdx + 1) % phrases.length; }
+            }
+            setTimeout(type, deleting ? 35 : 60);
+        }
+        setTimeout(type, 1000);
+
+        // ─── Init ────────────────────────────────────────────────────────
+        render();
+    </script>
+</body>
+</html>
